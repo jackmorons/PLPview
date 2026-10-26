@@ -133,13 +133,16 @@ function item(ws, logName, row, hasGroup, ctx) {
   let kind;
   if (group) kind = group.toLowerCase() === "fondamentale" ? "main" : "acc";
   else kind = MAIN_BY_NAME.test(row.name.toLowerCase()) ? "main" : "acc";
-  // A row whose E points at an overall cell takes that column's lift type (the `tipo alzata` row).
+  // A row whose E points at an overall cell takes that column's lift type (the `tipo alzata` row) and,
+  // when its own Istruzioni is empty, the variant written for that column on the block row above that cell.
   const ref = at(5).cell?.f != null && OVERALL_REF.exec(at(5).cell.f);
+  const column = ref && ref[1].toUpperCase();
+  const variant = ref ? ctx.blockVariants?.[ctx.rowBlock?.[+ref[2]]]?.[column] : null;
   return {
     kind,
     name: row.name,
-    instructions: plain(resolve(at(4), ctx), at(4).ref, ctx),
-    liftType: (ref && ctx.liftTypes?.[ref[1].toUpperCase()]) || null,
+    instructions: plain(resolve(at(4), ctx), at(4).ref, ctx) ?? (variant || null),
+    liftType: (ref && ctx.liftTypes?.[column]) || null,
     prescription: resolve(at(5), ctx),
     load: resolve(at(6), ctx),
     group: group || null,
@@ -193,10 +196,17 @@ function readOverall(ws, ctx) {
   const scan = scanOverall(ws, err, ["giorno"]);
   if (!scan) return { weeks, blockNames };
   ctx.liftTypes = Object.fromEntries(scan.liftCols.filter((l) => l.liftType).map((l) => [col(l.c), l.liftType]));
+  ctx.blockVariants = []; // block index → {column letter: variant}
+  ctx.rowBlock = {}; // overall row → block index of the week row
 
   for (const row of scan.rows) {
     const { r } = row;
-    if (row.kind === "block") { blockNames.push(row.name); continue; }
+    if (row.kind === "block") {
+      blockNames.push(row.name);
+      ctx.blockVariants.push(Object.fromEntries(scan.liftCols.map(({ c }) => [col(c), text(ws, r, c)]).filter(([, v]) => v)));
+      continue;
+    }
+    if (blockNames.length) ctx.rowBlock[r] = blockNames.length - 1;
     const n = weekNumber(row.a.v);
     if (n == null) { err(`overall!A${r}`, `numero di settimana "${row.a.v}" non valido: serve un intero`); continue; }
     if (weeks.has(n)) { err(`overall!A${r}`, `settimana ${n} ripetuta in overall`); continue; }

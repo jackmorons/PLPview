@@ -216,6 +216,13 @@ export function renderSession(el, ctx) {
   });
   ctx.onKey = (e) => {
     if (["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName) || document.querySelector(".overlay")) return;
+    // Edit mode, desktop: Cmd/Ctrl+Z undo, Shift+Cmd/Ctrl+Z or Ctrl+Y redo. Text fields keep their own undo (above).
+    if (edit && (e.metaKey || e.ctrlKey) && ["z", "y"].includes(e.key.toLowerCase())) {
+      e.preventDefault();
+      const redo = e.key.toLowerCase() === "y" || e.shiftKey;
+      if (redo ? edit.history.canRedo() : edit.history.canUndo()) onEditBar(redo ? "redo" : "undo", ctx, p, redraw);
+      return;
+    }
     if (e.key === "ArrowRight") step(1);
     if (e.key === "ArrowLeft") step(-1);
   };

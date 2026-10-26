@@ -31,8 +31,8 @@ export function editBarHtml(e) {
       <div class="eb-info"><b>Modifica</b>${e.last ? ` · ${esc(e.last)}` : ""}
         ${errors.length ? `<button class="btn link err" data-eb="errors">${errors.length} ${errors.length === 1 ? "errore" : "errori"}</button>` : ""}</div>
       <div class="eb-btns">
-        <button class="btn" data-eb="undo" ${e.history.canUndo() ? "" : "disabled"} aria-label="Annulla l'ultima modifica">↶</button>
-        <button class="btn" data-eb="redo" ${e.history.canRedo() ? "" : "disabled"} aria-label="Ripeti">↷</button>
+        <button class="btn" data-eb="undo" ${e.history.canUndo() ? "" : "disabled"} aria-label="Annulla l'ultima modifica" title="Annulla (Cmd/Ctrl+Z)">↶</button>
+        <button class="btn" data-eb="redo" ${e.history.canRedo() ? "" : "disabled"} aria-label="Ripeti" title="Ripeti (Maiusc+Cmd/Ctrl+Z)">↷</button>
         <button class="btn" data-eb="cancel">Esci</button>
         <button class="btn primary" data-eb="save" ${e.history.dirty() && !errors.length ? "" : "disabled"}>Salva</button>
       </div>

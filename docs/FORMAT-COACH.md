@@ -90,9 +90,11 @@ The layout shared with the PL28 format (`FORMAT.md` → `overall`), headers igno
   with its own text in E gets none.
 - **Variant row**: A empty, and a block name in B or some text in a lift column. It starts a new block, named by B
   (`Accumulo`), or `Blocco 1`, `Blocco 2`, … when B is empty. Files exported by the app always write the name.
+  The text under a lift column is that column's **variant** for the block: a log row whose `Istruzioni` (D) is empty
+  and whose E points at a cell of that column in that block shows it. A row with its own `Istruzioni` keeps them.
 - **Week row**: A = week number; B = optional dates; `tipo`; lift cells as in the log (text, load formula, reference).
-- A row with A empty and nothing but a week type is an error.
   Every lift cell is checked, even if the log doesn't point at it.
+- A row with A empty and nothing but a week type is an error.
 - Weeks present in `overall` but not in the log (or the reverse) are listed as **warnings**, not errors.
 
 ## Week types (both formats)
@@ -132,6 +134,9 @@ weeks get one accessory set less and RIR +1.
    (the brief said "order of first appearance in week 1"), and in `overall` two empty rows end the sheet.
 8. **Lift types** (2026-10-26, approved by Jack): the optional `tipo alzata` row in `overall`, read through the log's
    references. Not in the brief.
+9. **Variants from `overall`** (2026-10-26, approved by Jack): a log row with empty `Istruzioni` takes the variant
+   of the `overall` column and block its E points at, as PL28 does for every main lift. The brief had variants
+   only in the log.
 
 ## Templates and exports
 

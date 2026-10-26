@@ -82,10 +82,11 @@ describe("exports group the lift columns by lift", () => {
     expect(headers(exportProgram(base, "coach")).map((h) => h.replace(/ \(.\)$/, ""))).toEqual(want.map((h) => h.replace(/ \(.\)$/, "")));
   });
 
-  it("example.xlsx: coach groups by lift; PL28 keeps day order, because day B lists Stacco before Panca volume", () => {
+  it("example.xlsx: both formats group by lift", () => {
     const m = parseXlsx(fixture("../examples/example.xlsx")).model;
-    expect(headers(exportProgram(m, "coach"))).toEqual(["Squat (A)", "Squat volume (C)", "Panca (A)", "Panca volume (B)", "Panca var. (C)", "Stacco (B)", "Stacco var. (C)"]);
-    expect(headers(exportProgram(m, "pl28"))).toEqual(["Squat (A)", "Panca (A)", "Stacco (B)", "Panca volume (B)", "Squat volume (C)", "Panca var. (C)", "Stacco var. (C)"]);
+    const want = ["Squat (A)", "Squat tecnica (C)", "Panca (A)", "Panca volume (B)", "Panca var. (C)", "Stacco (B)", "Stacco var. (C)"];
+    expect(headers(exportProgram(m, "pl28"))).toEqual(want);
+    expect(headers(exportProgram(m, "coach"))).toEqual(want);
   });
 
   it("PL28 keeps day order when grouping by lift would change the order of a day's lifts", async () => {
@@ -101,5 +102,38 @@ describe("exports group the lift columns by lift", () => {
     const m = model("PL28_coach.xlsx");
     const h = headers(exportProgram(m, "coach"));
     expect(h.slice(0, 3).every((x) => x.toLowerCase().startsWith("squat"))).toBe(true);
+  });
+});
+
+describe("coach: a log row with empty Istruzioni takes the variant of the overall column it points at", () => {
+  const m = parseXlsx(fixture("../examples/example.xlsx")).model;
+  const rowOf = (log, n, day, name) => log.findIndex((r) => r[0] === n && r[1] === day && r[2] === name);
+
+  it("the block row's variant for that column, block by block", async () => {
+    const d = exportProgram(m, "coach");
+    const log = sheet(d, "training log").rows;
+    for (const n of [1, 4]) log[rowOf(log, n, "C", "Squat tecnica")][3] = null; // D empty
+    const r = parseXlsx(await writeWorkbook(d));
+    expect(r.errors).toEqual([]);
+    expect(mains(r.model, 1, "C")[0].instructions).toBe("fermo 2''");
+    expect(mains(r.model, 4, "C")[0].instructions).toBe("discesa 3''");
+  });
+
+  it("its own Istruzioni win; a row with its own text in E gets no variant", async () => {
+    const d = exportProgram(m, "coach");
+    const log = sheet(d, "training log").rows;
+    const i = rowOf(log, 2, "C", "Squat tecnica");
+    log[i][3] = null;
+    log[i][4] = "3x5 leggero";
+    const r = parseXlsx(await writeWorkbook(d));
+    expect(mains(r.model, 2, "C")[0].instructions).toBeNull();
+    expect(mains(r.model, 3, "C")[0].instructions).toBe("fermo 2''");
+  });
+
+  it("coach exports stay identical after a round trip even when some Istruzioni are empty", async () => {
+    const edited = structuredClone(m);
+    mains(edited, 2, "C")[0].instructions = null;
+    const r = parseXlsx(await writeWorkbook(exportProgram(edited, "coach")));
+    expect(sameProgram(r.model, edited)).toBe(true);
   });
 });

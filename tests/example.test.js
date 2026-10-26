@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import * as XLSX from "xlsx";
 import { parseXlsx } from "../src/parser.js";
 import { render, maxesFor, session } from "../src/resolve.js";
+import { exportFormats } from "../src/export.js";
 import { slotItem } from "./helpers.js";
 
 const bytes = readFileSync(fileURLToPath(new URL("../examples/example.xlsx", import.meta.url)));
@@ -18,13 +19,16 @@ describe("example.xlsx", () => {
     expect(r.warnings).toEqual([]);
   });
 
-  it("is 10 weeks, 2 blocks, 3 days, squat / bench / deadlift only", () => {
-    expect(m.weeks).toHaveLength(10);
-    expect(m.blocks.map((b) => b.name)).toEqual(["Blocco 1 – Accumulo", "Blocco 2 – Intensificazione"]);
+  it("is 5 weeks in 2 blocks, 3 days, squat / panca / stacco, ending with a test week", () => {
+    expect(m.format).toBe("pl28");
+    expect(m.weeks).toHaveLength(5);
+    expect(m.blocks.map((b) => [b.name, b.firstWeek, b.lastWeek])).toEqual([
+      ["Blocco 1 – Accumulo", 1, 3], ["Blocco 2 – Intensificazione + test", 4, 5],
+    ]);
     expect(m.days).toEqual(["A", "B", "C"]);
     expect(m.lifts.map((l) => l.name)).toEqual(["Squat", "Panca", "Stacco"]);
-    expect(m.weeks.every((w) => w.days.every((d) => d.items.every((i) => i.kind === "main")))).toBe(true);
-    expect(m.weeks.map((w) => w.type)).toEqual(["normale", "normale", "normale", "normale", "transizione", "normale", "normale", "normale", "normale", "test"]);
+    expect(m.weeks.map((w) => w.type)).toEqual(["normale", "normale", "normale", "intensificazione", "test"]);
+    expect(m.weeks.map((w) => w.dates)).toEqual(["3-9/11", "10-16/11", "17-23/11", "24-30/11", "1-7/12"]);
   });
 
   it("cached values match the app's loads", () => {
@@ -39,13 +43,25 @@ describe("example.xlsx", () => {
       expect(render(slotItem(m, weekN, header).prescription, maxes), ref).toBe(cell.v);
       n++;
     }
-    expect(n).toBeGreaterThan(40);
+    expect(n).toBeGreaterThan(20);
   });
 
-  it("shows the text placeholder, empty cells and the TEST week as expected", () => {
+  it("variants change with the block, lift types and accessories are there, the test week is light", () => {
     const maxes = maxesFor(m);
-    expect(session(m, 1, "B", maxes).mains.map((x) => x.text)).toEqual(["4@7 + 90% 3x4", "77,5kg 30-35RT"]);
-    expect(session(m, 5, "C", maxes).mains.map((x) => x.name)).toEqual(["Squat volume", "Panca var."]);
-    expect(session(m, 10, "B", maxes).mains.map((x) => x.text)).toEqual(["TEST"]);
+    const c1 = session(m, 1, "C", maxes);
+    const c4 = session(m, 4, "C", maxes);
+    expect(c1.mains.map((x) => [x.name, x.instructions, x.liftType])).toEqual([
+      ["Squat tecnica", "fermo 2''", "tecnica"], ["Panca var.", "larsen", "rigenerante"], ["Stacco var.", "RDL", "rigenerante"],
+    ]);
+    expect(c4.mains.map((x) => x.instructions)).toEqual(["discesa 3''", "fermo 1''", "deficit 3cm"]);
+    expect(session(m, 1, "B", maxes).accessories.map((a) => [a.name, a.text, a.load])).toEqual([
+      ["Leg curl", "3x10-12", "RIR 1"], ["Lat machine", "3x10-12", "RIR 1-2"],
+    ]);
+    expect(session(m, 5, "B", maxes).accessories.map((a) => [a.text, a.load])).toEqual([["2x10-12", "RIR 2"], ["2x10-12", "RIR 2-3"]]);
+    expect(session(m, 5, "A", maxes).mains.map((x) => x.text)).toEqual(["TEST", "TEST"]);
+  });
+
+  it("can be exported in both formats", () => {
+    expect(exportFormats(m).every((f) => f.ok)).toBe(true);
   });
 });

@@ -86,21 +86,22 @@ function massimaliSheet(m) {
 function coachWorkbook(m) {
   const maxes = liftMaxes(m);
 
-  // overall columns: the n-th main lift of a day. Header = its first name; lift type = the first one given.
+  // overall columns: one per main lift of a day, matched across weeks by name and lift type (the column's type is
+  // what the log rows pointing at it get back, so two types need two columns). A week missing a lift skips its cell.
+  const mainKey = (i) => `${i.name}\u0000${i.liftType ?? ""}`;
+  const mainsOf = (w, day) => w.days.find((d) => d.letter === day)?.items.filter((i) => i.kind === "main") || [];
   const slots = [];
   for (const day of m.days) {
-    for (const w of m.weeks) {
-      const mains = w.days.find((d) => d.letter === day)?.items.filter((i) => i.kind === "main") || [];
-      mains.forEach((it, k) => {
-        let s = slots.find((x) => x.day === day && x.k === k);
-        if (!s) slots.push((s = { day, k, name: it.name, rx: it.prescription, liftType: null }));
-        s.liftType ??= it.liftType;
-      });
-    }
+    const keys = mergeOrders(m.weeks.map((w) => keyed(mainsOf(w, day), mainKey)));
+    keys.forEach((key, k) => {
+      const first = m.weeks.map((w) => keyedMap(mainsOf(w, day), mainKey).get(key)).find(Boolean);
+      slots.push({ day, k, key, name: first.name, rx: first.prescription, liftType: first.liftType });
+    });
   }
+  const mainAt = (w, day, key) => keyedMap(mainsOf(w, day), mainKey).get(key) || null;
   // Grouped by lift (Squat A, C, D, then Panca…), then by day.
   slots.sort((a, b) => liftRank(m, a.name, a.rx) - liftRank(m, b.name, b.rx) || m.days.indexOf(a.day) - m.days.indexOf(b.day) || a.k - b.k);
-  const slotCol = (day, k) => 4 + slots.findIndex((s) => s.day === day && s.k === k); // D onwards
+  const slotCol = (day, key) => 4 + slots.findIndex((s) => s.day === day && s.key === key); // D onwards
 
   const ov = [overallHeader(slots.map((s) => `${s.name} (${s.day})`)), liftTypeRow(slots.map((s) => s.liftType))];
   const ovRow = {}; // week n → overall row number
@@ -108,12 +109,17 @@ function coachWorkbook(m) {
   for (const w of m.weeks) {
     if (w.block != null && w.block !== block) {
       block = w.block;
-      // Variant row: A empty, block name in B, the block's first instructions under each column.
-      const first = m.weeks.find((x) => x.block === block);
-      ov.push([null, { v: m.blocks[block].name, bold: true }, null, ...slots.map((s) => mainAt(first, s.day, s.k)?.instructions ?? null)]);
+      // Variant row: A empty, block name in B, the block's first instructions under each column. A log row with
+      // empty Istruzioni pointing at that column would take this variant, so it's left out when such a row exists.
+      const ws = m.weeks.filter((x) => x.block === block);
+      const variant = (sl) => {
+        const its = ws.map((x) => mainAt(x, sl.day, sl.key)).filter((i) => i?.prescription);
+        return its.some((i) => !i.instructions) ? null : its[0]?.instructions ?? null;
+      };
+      ov.push([null, { v: m.blocks[block].name, bold: true }, null, ...slots.map(variant)]);
     }
     const row = [w.n, w.dates, w.type === "normale" ? null : w.type, ...slots.map(() => null)];
-    for (const s of slots) row[slotCol(s.day, s.k) - 1] = templateCell(mainAt(w, s.day, s.k)?.prescription ?? null, maxes);
+    for (const s of slots) row[slotCol(s.day, s.key) - 1] = templateCell(mainAt(w, s.day, s.key)?.prescription ?? null, maxes);
     ov.push(row);
     ovRow[w.n] = ov.length;
   }
@@ -122,11 +128,10 @@ function coachWorkbook(m) {
   for (const w of m.weeks) {
     for (const d of w.days) {
       if (log.length > 1) log.push([]); // a blank row between days, as in PL27
-      const mains = d.items.filter((i) => i.kind === "main");
+      const mainKeys = new Map(keyed(d.items.filter((i) => i.kind === "main"), mainKey).map((x) => [x.row, x.key]));
       for (const it of d.items) {
-        const k = mains.indexOf(it);
         const rx = it.kind === "main" && it.prescription
-          ? { f: `overall!${colName(slotCol(d.letter, k))}${ovRow[w.n]}`, v: render(it.prescription, maxes.kg) }
+          ? { f: `overall!${colName(slotCol(d.letter, mainKeys.get(it)))}${ovRow[w.n]}`, v: render(it.prescription, maxes.kg) }
           : templateCell(it.prescription, maxes);
         log.push([w.n, d.letter, it.name, it.instructions, rx, templateCell(it.load, maxes), null, null,
           templateCell(it.note, maxes), groupCell(it)]);
@@ -162,10 +167,6 @@ function liftRank(m, name, rx) {
     i = token ? m.lifts.findIndex((l) => l.id === token.lift) : -1;
   }
   return i < 0 ? m.lifts.length : i;
-}
-
-function mainAt(w, day, k) {
-  return w.days.find((d) => d.letter === day)?.items.filter((i) => i.kind === "main")[k] || null;
 }
 
 /** Column J. A main lift is "Fondamentale"; without a group, an accessory leaves J empty. */
