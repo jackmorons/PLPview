@@ -51,7 +51,8 @@ A **template** is `{parts: [...]}`: text pieces and load tokens. A load token re
 ## What isn't in the model
 
 Things that belong to a *saved* program rather than to its content live in the storage wrapper (`library.js`):
-program id (random UUID), display name, revisions `{revisionId, fileName, sha256, importedAt, model}`,
+program id (random UUID), display name, revisions `{revisionId, fileName, sha256, importedAt, model, source?}`
+(`source: "editor"` and no file name or hash for a revision saved by the in-app editor),
 the original file bytes, edited maxes, last week/day, settings.
 
 ## History

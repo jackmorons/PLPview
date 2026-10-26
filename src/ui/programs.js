@@ -11,6 +11,9 @@ import { showImportErrors, showImportWarnings } from "./errors.js";
 
 const FORMAT_LABEL = { pl28: "Formato PL28", coach: "Formato coach" };
 
+/** Where a revision came from: its file name, or the in-app editor. */
+const origin = (r) => (r.source === "editor" ? "modificato nell'app" : r.fileName);
+
 export function renderPrograms(el, ctx) {
   const { lib } = ctx;
   const list = lib.programs();
@@ -34,7 +37,7 @@ export function renderPrograms(el, ctx) {
             <button class="prog-main" data-open="${p.id}" aria-label="${active ? "Programma attivo" : "Rendi attivo"}: ${esc(p.name)}">
               <div><h3>${esc(p.name)}</h3>
                 <div class="muted">${r.model.weeks.length} settimane · ${r.model.days.length} giorni · ${r.model.format === "coach" ? "formato coach" : "formato PL28"}</div>
-                <div class="muted">Aggiornato il ${date(r.importedAt)} · ${esc(r.fileName)}</div></div>
+                <div class="muted">Aggiornato il ${date(r.importedAt)} · ${esc(origin(r))}</div></div>
               ${active ? `<span class="badge">Attivo</span>` : `<span class="btn link">Attiva</span>`}
             </button>
             <div class="row-btns">
@@ -159,7 +162,7 @@ async function showHistory(ctx, id) {
     title: `Revisioni di ${p.name}`,
     body: `<p>Le ultime ${revs.length}. «Ripristina» rimette in uso una revisione come nuova revisione: non si perde niente.</p>
       <div class="revs">${revs.map((r, i) => `
-        <div class="rev"><div><b>${date(r.importedAt)}</b> · ${esc(r.fileName)}${i === 0 ? " · <b>attuale</b>" : ""}
+        <div class="rev"><div><b>${date(r.importedAt)}</b> · ${esc(origin(r))}${i === 0 ? " · <b>attuale</b>" : ""}
           ${r.restoredFrom ? "<br><span>ripristinata</span>" : ""}</div>
           <div class="row-btns">${i === 0 ? "" : `<button class="btn" data-restore="${r.revisionId}">Ripristina</button>`}
             <button class="btn" data-export="${r.revisionId}">Esporta</button></div></div>`).join("")}</div>`,
@@ -178,6 +181,8 @@ async function showHistory(ctx, id) {
 
 async function exportRevision(ctx, p, revisionId) {
   const r = p.revisions.find((x) => x.revisionId === revisionId);
+  // A revision made in the editor has no original file: write it as xlsx instead.
+  if (r.source === "editor") return exportAsXlsx(p, r.model);
   const bytes = await ctx.lib.originalFile(revisionId);
   if (!bytes) return notice("File non disponibile", "<p>Il file originale di questa revisione non è stato trovato.</p>");
   await shareFile(r.fileName, bytes);
@@ -201,9 +206,8 @@ async function downloadTemplate() {
   await shareFile(TEMPLATE_NAMES[format], await writeXlsx(templateWorkbook(format)));
 }
 
-/** "Esporta come xlsx…": the program as a file to edit, then bring back with "Aggiorna da xlsx…". */
-async function exportAsXlsx(p) {
-  const model = currentRevision(p).model;
+/** "Esporta come xlsx…": the program (or one revision of it) as a file to edit, then bring back with "Aggiorna da xlsx…". */
+async function exportAsXlsx(p, model = currentRevision(p).model) {
   const formats = exportFormats(model);
   const no = formats.find((f) => !f.ok);
   const format = await dialog({
@@ -249,7 +253,8 @@ async function showMore(ctx, id) {
       { label: "Esporta come xlsx…", value: "xlsx", kind: "primary" },
       { label: "Rinomina", value: "rename" },
       { label: "Duplica", value: "duplicate" },
-      { label: "Esporta file originale", value: "export" },
+      // A revision made in the editor has no original file.
+      ...(currentRevision(p).source === "editor" ? [] : [{ label: "Esporta file originale", value: "export" }]),
       { label: "Gruppi prioritari…", value: "groups" },
       { label: "Elimina", value: "delete", kind: "danger" },
       { label: "Annulla", value: null },

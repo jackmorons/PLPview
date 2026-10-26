@@ -2,7 +2,8 @@
 // Called by library.js, which loads and saves the records. Pure: no DOM, no Capacitor, so Vitest runs it.
 //
 // A saved program record:
-//   { id, name, createdAt, revisions: [{revisionId, fileName, sha256, importedAt, model}], settings }
+//   { id, name, createdAt, revisions: [{revisionId, fileName, sha256, importedAt, model, source?}], settings }
+// A revision saved by the in-app editor has source "editor", no fileName/sha256 and no original file.
 // The newest revision (last in the list) is the one shown. Revision models are schema 2 (model.js). Edited maxes and the last week/day are kept
 // outside the record (maxes/<id>.json, state.json) and adjusted with carryMaxes() / clampPosition().
 
@@ -23,6 +24,11 @@ export function currentRevision(program) {
 
 export function newRevision({ fileName, sha256, model, now, id }) {
   return { revisionId: id, fileName, sha256, importedAt: now, model };
+}
+
+/** A revision made in the app's editor: no file behind it. */
+export function editedRevision({ model, now, id }) {
+  return { revisionId: id, fileName: null, sha256: null, importedAt: now, model, source: "editor" };
 }
 
 /** A new program from its first revision. The id is random, never derived from the file. */

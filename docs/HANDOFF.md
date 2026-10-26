@@ -12,7 +12,8 @@ explaining as you build is part of the deliverable (`docs/PL-App-SPEC.md` §8).
 
 **Branches:** `main` of `jackmorons/plpview` has milestones 1–3 and the coach format. Waiting for Jack to merge, each
 built on the previous one: `sheetjs-0.20.3` (SheetJS fix) → `v2-xlsx` (templates + export) → `formats-unified`
-(shared `overall` layout and reading rules) → `lift-types` (`tipo alzata` row, schema 3). Start new work
+(shared `overall` layout and reading rules) → `lift-types` (`tipo alzata` row, schema 3) → `editor-sessions`
+(v3 step 1: in-app editing of sessions). Start new work
 on a new branch from `main` once they're in. On Jack's Mac, git has no GitHub login set up and `gh` isn't installed:
 Jack pushes and opens PRs himself.
 
@@ -45,9 +46,10 @@ Jack pushes and opens PRs himself.
 | `export.js` | model → workbook description, PL28 (`toV1`, checked by re-expanding) or coach format | yes |
 | `templates.js` | the two templates: example program + instructions, through `export.js` | yes |
 | `xlsx-write.js` | workbook description → bytes with ExcelJS; the app imports it dynamically (own chunk) | yes (no DOM) |
+| `editor.js` | v3 editing: scoped edit/add/delete/move of exercises, PL28 light-week rule, undo/redo, text ↔ template | yes |
 | `storage.js` | Filesystem on device, localStorage in browser | **Capacitor** |
 | `native.js` | file picker, share sheet, clipboard | **Capacitor** |
-| `main.js`, `ui/*` | tabs: Sessione, Strumenti (placeholder), Note, Programmi; dialogs; errors screen | DOM |
+| `main.js`, `ui/*` | tabs: Sessione (with edit mode, `ui/edit.js`), Strumenti (placeholder), Note, Programmi; dialogs; errors screen | DOM |
 
 **Rule:** only `storage.js` and `native.js` import Capacitor. Everything else must stay runnable in Node.
 
@@ -55,7 +57,7 @@ Jack pushes and opens PRs himself.
 
 ```sh
 npm install
-npm test             # Vitest, 121 tests, ~3 s
+npm test             # Vitest, 138 tests, ~3 s
 npm run dev          # browser at http://localhost:5173 (opening index.html directly shows a blank page)
 npm run build && npx cap sync
 npm run example      # regenerate examples/example.xlsx
@@ -79,7 +81,8 @@ downloads by patching `HTMLAnchorElement.prototype.click`. Remove the test progr
 | 3 | P0 UI in browser | done; checkpoint passed (Jack ran it) |
 | — | Coach format + week types + schema 2 | done (not in the original plan; Jack's addition) |
 | v2 | Templates, "Esporta come xlsx", "Verifica file" (`VERSIONS.md` §v2) | built in the browser (branch `v2-xlsx`); Excel/Numbers checks pending with Jack |
-| 4 | P0 on both phones (storage, picker, share) | **next**; native code paths written but never run |
+| v3.1 | Editor step 1: edit sessions from the Sessione tab (`VERSIONS.md` §v3) | built in the browser (branch `editor-sessions`) |
+| 4 | P0 on both phones (storage, picker, share) | **next** (before editor step 2); native code paths written but never run |
 | 5 | P1 tools, then P2 | not started (`ui/tools.js` is a placeholder) |
 
 ## Decisions already made (don't re-open them)
@@ -102,7 +105,9 @@ downloads by patching `HTMLAnchorElement.prototype.click`. Remove the test progr
 - Week buttons: 5 per row per block; 44 px tall but ~38 px wide on phones (prototype layout kept, flagged to Jack).
 - v2: edit = export → Excel/Numbers → "Aggiorna da xlsx". Exports carry the file's maxes. PL28 export only when it's
   exact (else coach only, with the reason). Coach `overall` variant rows may name the block in B (approved format change).
-- The full dated lists are in `VERSIONS.md` → v1 and v2 → Decisions.
+- v3 editor: every edit asks its scope (week / block / all); edit mode with undo/redo and one Salva = one revision
+  (`source: "editor"`, no file). PL28 light-week rule applied when copying accessory changes. No drafts in step 1.
+- The full dated lists are in `VERSIONS.md` → v1, v2 and v3 → Decisions.
 
 ## Rules from the spec that bite
 

@@ -22,3 +22,5 @@ Tick each box on both platforms. Items marked *(m3)*, *(m4)* need that milestone
 | 14 | *(v2)* Export PL28 as xlsx, change one prescription and one max in Numbers, save as .xlsx, "Aggiorna da xlsx": the summary shows the change | ☐ | ☐ |
 | 15 | *(v2)* Same in Excel for iPhone/Android: formulas still recalculate when a max changes in the sheet | ☐ | ☐ |
 | 16 | *(v2)* "Verifica file…" on PL27.xlsx lists the errors; on PL28.xlsx says it's valid; nothing is imported | ☐ | ☐ |
+| 17 | *(v3)* Sessione → Modifica → tap an accessory → 4 sets for the whole block → Salva: the transizione week shows 3 sets and RIR +1; Revisioni shows "modificato nell'app" | ☐ | ☐ |
+| 18 | *(v3)* The exercise sheet on the phone: keyboard doesn't hide the field being typed in; "Inserisci carico" puts the load where the cursor is | ☐ | ☐ |

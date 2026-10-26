@@ -39,6 +39,8 @@ dist/                              ← generated, never edit
 | `src/export.js` | program model → workbook description in the PL28 or coach format ("Esporta come xlsx") | no (pure) |
 | `src/templates.js` | the two empty templates: a one-week example exported with filling instructions | no (pure) |
 | `src/xlsx-write.js` | workbook description → .xlsx bytes with ExcelJS (styles, dropdowns, comments); loaded only when exporting | no |
+| `src/editor.js` | in-app editing: change, add, move, delete exercises in one week / the block / every week; undo/redo | no (pure) |
+| `src/ui/edit.js` | the edit bar (↶ ↷ Esci Salva) and the exercise sheet in the Sessione tab | no |
 | `src/ui/programs.js` | Programmi tab: import, "Aggiorna da xlsx", "Scarica template", "Esporta come xlsx", "Verifica file" | no |
 | `src/ui/note.js`, `ui/tools.js` | Note tab; Strumenti tab (placeholder until milestone 5) | no |
 | `src/ui/errors.js`, `ui/dom.js` | import errors screen; in-app dialogs and HTML escaping | no |
@@ -91,6 +93,18 @@ for lifts that still exist (`carryMaxes`) and pulls the last week/day back insid
 - `tests/library.test.js`: saving and reloading, several programs, update with change summary, already imported, restore, delete.
 - `tests/export.test.js`: every fixture exported and imported again gives the same program, in each format it fits;
   the kg cached in exported formulas match the app; both templates import cleanly.
+
+## Editing in the app (v3, step 1)
+
+1. **Sessione → Modifica**: `ui/edit.js → startEdit()` keeps an undo/redo history of the program (`editor.js →
+   createHistory()`); the session now shows the version being edited.
+2. Tap an exercise (or **+ Fondamentale / + Accessorio**): a sheet with its fields. Loads are written as `{Squat 0.57}`,
+   with **Inserisci carico** to pick lift and %, and the kg shown live.
+3. **Applica a**: this week, the whole block or every week. `editor.js → editItem()` finds the same exercise in the
+   other weeks (kind + name + position among exercises with that name) and, in a PL28 program, keeps the light-week
+   rule (−1 set, RIR +1 in transizione/scarico/test weeks).
+4. **Salva** → `library.js → saveEdit()` stores the result as a new revision, so **Revisioni** can go back to the
+   file's version. **Esci** throws the changes away.
 
 ## Editing a program in Excel (v2)
 

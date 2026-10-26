@@ -33,6 +33,11 @@ export function rirPlusOne(s) {
   return /^RIR\b/.test(s) ? s.replace(/\d+/g, (n) => String(+n + 1)) : s;
 }
 
+/** "RIR 2-3" → "RIR 1-2": the reverse of rirPlusOne. */
+export function rirMinusOne(s) {
+  return /^RIR\b/.test(s) ? s.replace(/\d+/g, (n) => String(+n - 1)) : s;
+}
+
 const text = (s) => (s ? { parts: [s] } : null);
 
 /** An accessory's Rep or Intensità: a template since 2026-10, plain text in programs saved before. null if empty. */

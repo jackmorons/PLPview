@@ -11,7 +11,7 @@ Status values: `planned` → `specified` → `in progress` → `released` (or `d
 |---|---|---|---|---|
 | v1 | Import a strict-format xlsx and view it; edit maxes; training tools | in progress (milestones 1–3 done) | `PL-App-SPEC.md` | — |
 | v2 | The app includes the xlsx template, to download, edit and import; programs can be exported back to xlsx | in progress (built in the browser, branch `v2-xlsx`) | this file, §v2 | — |
-| v3 | Create and edit programs directly in the app | planned | this file, §v3 | — |
+| v3 | Create and edit programs directly in the app | in progress (step 1 built in the browser, branch `editor-sessions`) | this file, §v3 | — |
 
 ---
 
@@ -195,8 +195,18 @@ These are part of v1 even though their payoff comes later. Don't skip them.
 - [ ] Undo/redo covers every editor action
 - [ ] Works on a phone in portrait for small edits, and is comfortable in landscape or on a tablet for full builds
 
+**Steps** (decided 2026-10-26): 1 edit sessions from the Sessione tab · 2 program structure (weeks, blocks, days, lifts) · 3 new-program wizard and shortcuts · 4 live checks and volume view. Milestone 4 (phones) comes before step 2.
+
+**Built, step 1 (2026-10-26):** `src/editor.js` (pure: scoped edit / add / delete / move, PL28 light-week rule, undo/redo, text ↔ template, error locations), `src/ui/edit.js` (edit bar and exercise sheet), "Modifica" in the Sessione tab, `library.saveEdit()`. `tests/editor.test.js`.
+
 **Decisions**
-- _(add here)_
+- 2026-10-26 (Jack): step 1 first: edit exercises in place from the Sessione tab.
+- 2026-10-26 (Jack): every change asks where it applies: **solo questa settimana / tutto il blocco / tutte le settimane** (default: this week). The same exercise in other weeks is found by kind + name + how many with that name come before it in the day.
+- 2026-10-26 (Jack): edit mode with **Salva**: changes are kept in memory with undo/redo; Salva makes one revision (source `editor`, no original file), Esci discards after asking.
+- 2026-10-26: In a PL28-format program, an accessory change copied to a light week (transizione/scarico/test) gets −1 set and RIR +1, and the reverse, so block-wide edits keep the program exportable as PL28. A one-week change makes it coach-only for export (the export dialog says why).
+- 2026-10-26: Loads are typed as `{Squat 0.57}` placeholders (the xlsx syntax) with an "Inserisci carico" helper (lift + %) and a live kg preview. They round to 2.5 kg; a field that isn't changed keeps its original rounding.
+- 2026-10-26: Step 1 doesn't save drafts: "Salva" is disabled while the program has errors (e.g. an exercise without a name), and the bar lists them. *Bozza* comes with step 2/3, when structural edits can leave a program half-built.
+- 2026-10-26: A revision made in the editor exports through "Esporta come xlsx" (no original file); "Esporta file originale" is hidden for it. An edit started on an older revision (the program was updated meanwhile) is dropped.
 
 ---
 
@@ -214,6 +224,7 @@ These are part of v1 even though their payoff comes later. Don't skip them.
 Newest first. One entry per release or significant milestone.
 
 ### Unreleased
+- 2026-10-26: **v3 step 1, editor in the browser** (branch `editor-sessions`): "Modifica" in the Sessione tab; edit, add, move, delete exercises for this week / the block / every week; PL28 light-week rule kept; undo/redo; Salva = a new revision. 138 tests.
 - 2026-10-26: **Lift types** (branch `lift-types`): `tipo alzata` row in `overall`, schema 3, tag in the session; exports group lift columns by lift. 121 tests.
 - 2026-10-26: **Formats unified** (branch `formats-unified`): shared `overall` layout, same reading rules, loads in PL28 accessories, dates in PL28, format version 2. 111 tests.
 - 2026-10-26: **v2 in the browser.** Templates in both formats ("Scarica template…"), "Esporta come xlsx…" in PL28 or coach format with real MROUND formulas, "Verifica file…". Coach format: block names in `overall`. ExcelJS added (lazy). 94 tests.

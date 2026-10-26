@@ -10,7 +10,7 @@
 import { parseXlsx } from "./parser.js";
 import { migrate, SCHEMA_VERSION } from "./model.js";
 import {
-  newProgram, newRevision, addRevision, restoreRevision, currentRevision, findBySha, displayName,
+  newProgram, newRevision, editedRevision, addRevision, restoreRevision, currentRevision, findBySha, displayName,
   carryMaxes, clampPosition, changeSummary,
 } from "./programs.js";
 
@@ -109,6 +109,11 @@ export function createLibrary(store, deps = {}) {
       const revision = newRevision({ fileName: a.file.name, sha256: a.sha256, model: a.parsed.model, now: now(), id: uuid() });
       await store.writeBytes(`files/${revision.revisionId}.xlsx`, a.file.bytes);
       await lib._commitRevision(id, (p) => addRevision(p, revision));
+    },
+
+    /** Saves a model changed in the editor as the program's new current revision (maxes and position carry over). */
+    async saveEdit(id, model) {
+      await lib._commitRevision(id, (p) => addRevision(p, editedRevision({ model, now: now(), id: uuid() })));
     },
 
     /** Makes an old revision current again, as a new revision on top. */

@@ -104,12 +104,13 @@ export function session(model, n, letter, maxes) {
   if (!d) return null;
 
   let banner = null;
-  const items = d.items.map((it) => {
+  const items = d.items.map((it, index) => {
     const text = render(it.prescription, maxes);
     const load = render(it.load, maxes);
     let note = render(it.note, maxes);
     if (note && banner == null) { banner = note; note = null; }
     return {
+      index, // position in the day's items, for the editor
       kind: it.kind,
       name: it.name,
       instructions: it.instructions,

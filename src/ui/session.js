@@ -1,11 +1,14 @@
 // The "Sessione" tab (spec §4 P0.1–5): program name and editable maxes, week and day selectors,
 // and the day's session sheet. Called by main.js. The numbers come from resolve.js; this file only draws.
 // Works for both formats: it only reads model.weeks[].days[].items[].
+// "Modifica" switches to edit mode (ui/edit.js): the sheet then shows the model being edited, and tapping an
+// exercise opens its editor.
 import {
   session, maxesFor, sessionOrder, daySubtitle, daysOf, fmt, platesPerSide, DEFAULT_PLATES, WEEK_TYPE_INFO, week as weekOf,
 } from "../resolve.js";
 import { currentRevision } from "../programs.js";
 import { esc } from "./dom.js";
+import { editState, startEdit, editBarHtml, onEditBar, openItemSheet } from "./edit.js";
 
 // IPF plate colors: A red, B blue, C yellow, D green, E grey, then the palette repeats.
 const DAY_COLORS = ["var(--p25)", "var(--p20)", "var(--p15)", "var(--p10)", "var(--dE)"];
@@ -22,8 +25,11 @@ export function renderSession(el, ctx) {
   const p = lib.active();
   if (!p) return renderEmpty(el, ctx);
 
-  const model = currentRevision(p).model;
+  const edit = editState(ctx, p);
+  const model = edit ? edit.history.current() : currentRevision(p).model;
   let pos = lib.position(p.id);
+  // Redraw in place after an edit, keeping the scroll position.
+  const redraw = () => { const y = window.scrollY; renderSession(el, ctx); window.scrollTo(0, y); };
   const order = sessionOrder(model);
   const maxes = () => maxesFor(model, lib.editedMaxes(p.id));
   const hasLifts = model.lifts.length > 0;
@@ -46,7 +52,8 @@ export function renderSession(el, ctx) {
       </header>
       <section aria-label="Settimana"><div class="weeks" data-weeks></div></section>
       <section aria-label="Giorno"><div class="days" data-days></div></section>
-      <article class="sheet" data-sheet></article>
+      ${edit ? editBarHtml(edit) : ""}
+      <article class="sheet${edit ? " editing" : ""}" data-sheet></article>
     </div>`;
 
   const $ = (s) => el.querySelector(s);
@@ -115,13 +122,15 @@ export function renderSession(el, ctx) {
   // ---- the session sheet
   const drawSheet = () => {
     const s = session(model, pos.week, pos.day, maxes());
+    if (!s) { $("[data-sheet]").innerHTML = `<div class="empty">Nessun esercizio in questo giorno.</div>`; return; }
     const prio = new Set(p.settings?.priorityGroups || []);
     const i = order.findIndex((o) => o.week === pos.week && o.day === pos.day);
     const sheet = $("[data-sheet]");
     sheet.style.setProperty("--dc", dayColor(model, pos.day));
 
+    const tap = (x) => (edit ? ` data-idx="${x.index}" data-kind="${x.kind}" role="button" tabindex="0"` : "");
     const lifts = s.mains.map((m) => `
-      <div class="lift">
+      <div class="lift"${tap(m)}>
         <div><div class="nm">${esc(m.name)}${m.liftType ? ` <span class="tag lt">${esc(m.liftType)}</span>` : ""}</div>${m.instructions ? `<div class="var">${esc(m.instructions)}</div>` : ""}</div>
         <div><div class="rx">${esc(m.text ?? "")}${m.load ? ` <span class="ld">${esc(m.load)}</span>` : ""}</div>
           ${m.note ? `<div class="inote">${esc(m.note)}</div>` : ""}</div>
@@ -129,7 +138,7 @@ export function renderSession(el, ctx) {
       </div>`).join("");
 
     const accRows = s.accessories.map((a) => `
-      <tr><td class="ex">${esc(a.name)}${a.instructions ? `<small>${esc(a.instructions)}</small>` : ""}${a.note ? `<small class="inote">${esc(a.note)}</small>` : ""}</td>
+      <tr${tap(a)}><td class="ex">${esc(a.name)}${a.instructions ? `<small>${esc(a.instructions)}</small>` : ""}${a.note ? `<small class="inote">${esc(a.note)}</small>` : ""}</td>
       <td class="sr">${esc(a.text ?? "")}</td><td class="it">${esc(a.load ?? "")}</td>
       <td>${a.group ? `<span class="tag${prio.has(a.group) ? " pri" : ""}">${esc(a.group)}</span>` : ""}</td></tr>`).join("");
 
@@ -148,6 +157,7 @@ export function renderSession(el, ctx) {
         <div class="nav">
           <button data-step="-1" ${i <= 0 ? "disabled" : ""}>← Prec.</button>
           <button data-step="1" ${i === order.length - 1 ? "disabled" : ""}>Succ. →</button>
+          ${edit ? "" : `<button data-edit-start>Modifica</button>`}
         </div>
       </div>
       ${s.typeInfo.meaning ? `<div class="banner t-${s.type}">${esc(s.typeInfo.meaning)}</div>` : ""}
@@ -155,12 +165,31 @@ export function renderSession(el, ctx) {
       ${s.mains.length
         ? `<div class="sec"><h3>Fondamentali</h3></div><div>${lifts}</div>`
         : `<div class="empty">Nessun fondamentale: sessione di soli accessori.</div>`}
+      ${edit ? `<div class="addrow"><button class="btn" data-add="main">+ Fondamentale</button></div>` : ""}
       ${s.accessories.length ? `
         <div class="sec"><h3>Accessori</h3></div>
         <div class="tbl"><table><thead><tr><th>Esercizio</th><th>Serie x rep</th><th>Intensità</th><th>Gruppo</th></tr></thead>
-        <tbody>${accRows}</tbody></table></div>` : ""}`;
+        <tbody>${accRows}</tbody></table></div>` : ""}
+      ${edit ? `<div class="addrow"><button class="btn" data-add="acc">+ Accessorio</button></div>` : ""}`;
   };
-  $("[data-sheet]").addEventListener("click", (e) => { const b = e.target.closest("[data-step]"); if (b) step(+b.dataset.step); });
+  $("[data-sheet]").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-step]");
+    if (b) return step(+b.dataset.step);
+    if (e.target.closest("[data-edit-start]")) { startEdit(ctx, p); return redraw(); }
+    if (!edit) return;
+    const add = e.target.closest("[data-add]");
+    if (add) return openItemSheet(ctx, p, pos, null, add.dataset.add, redraw);
+    const row = e.target.closest("[data-idx]");
+    if (row) openItemSheet(ctx, p, pos, +row.dataset.idx, row.dataset.kind, redraw);
+  });
+  $("[data-sheet]").addEventListener("keydown", (e) => {
+    const row = edit && (e.key === "Enter" || e.key === " ") && e.target.closest("[data-idx]");
+    if (row) { e.preventDefault(); openItemSheet(ctx, p, pos, +row.dataset.idx, row.dataset.kind, redraw); }
+  });
+  el.querySelector(".editbar")?.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-eb]");
+    if (b) onEditBar(b.dataset.eb, ctx, p, redraw);
+  });
 
   // ---- moving around
   function go(n, day) {
@@ -186,12 +215,14 @@ export function renderSession(el, ctx) {
     if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) step(dx < 0 ? 1 : -1);
   });
   ctx.onKey = (e) => {
-    if (e.target.tagName === "INPUT") return;
+    if (["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName) || document.querySelector(".overlay")) return;
     if (e.key === "ArrowRight") step(1);
     if (e.key === "ArrowLeft") step(-1);
   };
 
   if (!weekOf(model, pos.week)) pos = order[0];
+  // An edit can remove the last exercise of the shown day: move to a day that still exists that week.
+  else if (!daysOf(model, pos.week).includes(pos.day) && daysOf(model, pos.week).length) pos = { ...pos, day: daysOf(model, pos.week)[0] };
   drawMaxes();
   drawNav();
   drawSheet();

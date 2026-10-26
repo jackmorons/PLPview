@@ -5,7 +5,7 @@
 // Loads are written as real MROUND formulas on Massimali, with the kg Excel would show already filled in.
 // The Massimali values are the file's maxes (lift.defaultMax), not the ones edited in the app.
 // Every export is checked by the tests: importing it again gives back the same program.
-import { expandV1, LIGHT_TYPES } from "./model.js";
+import { expandV1, LIGHT_TYPES, rirMinusOne } from "./model.js";
 import { render, maxesFor } from "./resolve.js";
 import { FORMAT_VERSION } from "./parser.js";
 
@@ -266,11 +266,6 @@ function accRow(it, light) {
     name: it.name, instructions: it.instructions || "", group: it.group || "",
     reps: reps.length ? { parts: reps } : null, intensity, sets: +m[1] + (light ? 1 : 0), light,
   };
-}
-
-/** "RIR 2-3" → "RIR 1-2": the reverse of model.js rirPlusOne. */
-function rirMinusOne(s) {
-  return /^RIR\b/.test(s) ? s.replace(/\d+/g, (n) => String(+n - 1)) : s;
 }
 
 /** Items → [{key, row}] where key = keyOf(row) + "#" + how many times that key came before (so duplicates stay apart). */
